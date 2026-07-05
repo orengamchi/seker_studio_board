@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>הסקר של המדינה - לוח חקירות</title>
+    <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Assistant:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        body {
+            font-family: 'Assistant', sans-serif;
+            background-color: #b58459; 
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        #viewport {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+            cursor: grab;
+            background-color: transparent; 
+        }
+
+        #viewport:active { cursor: grabbing; }
+
+        .board-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 6000px;
+            height: 6000px;
+            transform-origin: 0 0;
+            touch-action: none;
+            transition: background 0.3s ease;
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.5); 
+        }
+
+        /* סקינים */
+        .theme-cork {
+            background-color: #b58459;
+            background-image: 
+                url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 0, 0 1 0 0 0, 0 0 1 0 0, 0 0 0 0.15 0' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+                radial-gradient(circle, rgba(60,30,10,0.1) 1px, transparent 1.5px),
+                radial-gradient(circle, rgba(0,0,0,0.08) 1.5px, transparent 2px);
+            background-size: 400px 400px, 15px 15px, 25px 25px;
+            background-position: 0 0, 0 0, 10px 10px;
+            box-shadow: inset 0 0 150px rgba(0,0,0,0.6);
+        }
+        .theme-whiteboard {
+            background-color: #f4f6f8;
+            background-image: radial-gradient(#cbd5e1 2px, transparent 2px);
+            background-size: 30px 30px;
+        }
+        .theme-bricks {
+            background-color: #b34d3d;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='44' viewBox='0 0 42 44'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239e3f31' fill-opacity='0.6'%3E%3Cpath d='M0 0h42v44H0V0zm1 1h40v20H1V1zM0 23h20v20H0V23zm22 0h20v20H22V23z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        .toolbar-wrapper {
+            position: fixed;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .hamburger-btn {
+            background: rgba(44, 62, 80, 0.95);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .hamburger-btn:hover { background: #34495e; transform: scale(1.1); }
+        .hamburger-btn svg { width: 28px; height: 28px; transition: transform 0.3s; }
+        .hamburger-btn.open svg { transform: rotate(45deg); }
+
+        .toolbar-menu {
+            background: rgba(44, 62, 80, 0.95);
+            padding: 10px 15px;
+            border-radius: 25px;
+            display: flex;
+            gap: 10px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.15);
+            
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(20px);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-width: 90vw;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .toolbar-menu.open {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+        .toolbar-menu::-webkit-scrollbar { display: none; } 
+
+        .template-label {
+            position: absolute;
+            bottom: 75px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(44, 62, 80, 0.9);
+            color: white;
+            padding: 4px 14px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            z-index: 999;
+            transition: opacity 0.3s;
+        }
+
+        .btn {
+            background: #34495e; color: white; border: none; padding: 8px 16px; border-radius: 20px;
+            font-family: 'Assistant', sans-serif; font-weight: bold; font-size: 0.9rem; cursor: pointer;
+            transition: all 0.2s; display: flex; align-items: center; gap: 6px; white-space: nowrap;
+        }
+        .btn svg { width: 16px; height: 16px; }
+        .btn:hover { transform: translateY(-3px); box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+        .btn-primary { background: #e74c3c; } .btn-primary:hover { background: #c0392b; }
+        .btn-image { background: #e67e22; } .btn-image:hover { background: #d35400; }
+        .btn-success { background: #27ae60; } .btn-success:hover { background: #2ecc71; }
+        .btn-purple { background: #8e44ad; } .btn-purple:hover { background: #9b59b6; }
+        .btn-orange { background: #f39c12; } .btn-orange:hover { background: #f1c40f; }
+
+        .footer-credits {
+            position: fixed; bottom: 8px; right: 15px; font-family: 'Assistant', sans-serif;
+            font-size: 0.75rem; color: rgba(255, 255, 255, 0.8); z-index: 1000; pointer-events: none;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+
+        #strings-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+        .note {
+            position: absolute; min-width: 200px; max-width: 400px; min-height: 200px;
+            padding: 35px 15px 20px 15px; box-sizing: border-box; z-index: 2;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+            transition: transform 0.1s, box-shadow 0.2s; word-wrap: break-word; overflow-wrap: break-word;
+            transform-origin: center center;
+        }
+        .note-image { max-width: 100%; max-height: 300px; object-fit: contain; border-radius: 4px; pointer-events: none; box-shadow: 0 4px 8px rgba(0,0,0,0.2); margin-top: 10px; }
+        video.note-image { pointer-events: auto; }
+        
+        .note::before {
+            content: ''; position: absolute; inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='3' result='noise'/%3E%3CfeDiffuseLighting in='noise' lighting-color='%23fff' surfaceScale='2'%3E%3CfeDistantLight azimuth='45' elevation='60'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E");
+            mix-blend-mode: overlay; pointer-events: none; border-radius: inherit; z-index: 0;
+        }
+
+        .note:hover { box-shadow: 5px 12px 25px rgba(0,0,0,0.6) !important; z-index: 5; }
+        .note.dragging { cursor: grabbing !important; z-index: 100 !important; opacity: 0.95; box-shadow: 10px 20px 40px rgba(0,0,0,0.7) !important;}
+
+        .note-text, .pin, .delete-btn, .q-num, .reaction { position: relative; z-index: 1; }
+        .note-text { font-family: 'Amatic SC', cursive; font-size: 1.8rem; line-height: 1.1; color: #1a1a1a; width: 100%; min-height: 50px; outline: none; cursor: text; padding: 5px; border-radius: 5px; transition: background 0.2s; }
+        .note-text:focus { background: rgba(255, 255, 255, 0.4); box-shadow: inset 0 0 5px rgba(0,0,0,0.1); }
+
+        .reaction {
+            position: absolute; bottom: -15px; left: -15px; font-size: 2.2rem; filter: drop-shadow(2px 3px 4px rgba(0,0,0,0.4));
+            pointer-events: none; transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 10;
+        }
+        .note:hover .reaction { transform: scale(1.1) rotate(-5deg); }
+
+        .delete-btn {
+            position: absolute; top: -10px; right: -10px; background: #e74c3c; color: white; border: 2px solid white;
+            border-radius: 50%; width: 28px; height: 28px; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0;
+            transition: all 0.2s; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 8px rgba(0,0,0,0.3); z-index: 20;
+        }
+        .note:hover .delete-btn { opacity: 1; transform: scale(1); }
+        .note .delete-btn { transform: scale(0.5); }
+        .delete-btn:hover { background: #c0392b; transform: scale(1.1) !important; }
+
+        .paper-yellow { background: linear-gradient(135deg, #fdfd96 0%, #e6e685 100%); box-shadow: 3px 5px 15px rgba(0,0,0,0.4); }
+        .paper-blue { background: linear-gradient(135deg, #aaddff 0%, #88ccee 100%); box-shadow: 3px 5px 15px rgba(0,0,0,0.4); }
+        .paper-pink { background: linear-gradient(135deg, #ffb3ba 0%, #ff99a8 100%); box-shadow: 3px 5px 15px rgba(0,0,0,0.4); }
+        .paper-green { background: linear-gradient(135deg, #baffc9 0%, #99e6aa 100%); box-shadow: 3px 5px 15px rgba(0,0,0,0.4); }
+        .paper-torn { background-color: #fdfbf7; border-bottom: 3px dashed #ccc; box-shadow: 2px 4px 15px rgba(0,0,0,0.3); border-radius: 2px 2px 10px 10px; }
+        .paper-craft { background: #d4a373; box-shadow: 4px 6px 15px rgba(0,0,0,0.5); border-radius: 5px; color: #3e2723; }
+
+        .pin {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 22px; height: 22px;
+            border-radius: 50%; z-index: 10; cursor: crosshair; box-shadow: inset -3px -3px 6px rgba(0,0,0,0.4), 3px 5px 8px rgba(0,0,0,0.5);
+        }
+        .pin:hover { transform: translateX(-50%) scale(1.2); transition: 0.2s; }
+        .pin::after { content: ''; position: absolute; top: 3px; left: 3px; width: 6px; height: 6px; background: rgba(255,255,255,0.8); border-radius: 50%; }
+
+        .pin-red { background: radial-gradient(circle at 30% 30%, #ff5e62, #c0392b); }
+        .pin-blue { background: radial-gradient(circle at 30% 30%, #3498db, #2980b9); }
+        .pin-green { background: radial-gradient(circle at 30% 30%, #2ecc71, #27ae60); }
+        .pin-yellow { background: radial-gradient(circle at 30% 30%, #f1c40f, #f39c12); }
+        .pin-black { background: radial-gradient(circle at 30% 30%, #7f8c8d, #2c3e50); }
+
+        .q-num { position: absolute; bottom: 5px; right: 10px; font-size: 1rem; color: rgba(0,0,0,0.4); font-family: 'Assistant', sans-serif; font-weight: bold; pointer-events: none; }
+
+        /* תוספות לתבנית סקר עמודות נייר */
+        .note.type-column { min-height: 380px; width: 220px; min-width: 220px; padding: 40px 15px 15px 15px; }
+        .bar-wrapper { display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; }
+        .bar-chart-container { position: relative; width: 100px; height: 220px; border-left: 3px solid rgba(0,0,0,0.6); border-bottom: 3px solid rgba(0,0,0,0.6); margin: 10px 0; }
+        .bar-chart-container::before { content: '100%'; position: absolute; top: -5px; left: -40px; font-family: 'Amatic SC', cursive; font-size: 1.5rem; font-weight: bold; color: rgba(0,0,0,0.8); }
+        .bar-chart-container::after { content: '0%'; position: absolute; bottom: -5px; left: -30px; font-family: 'Amatic SC', cursive; font-size: 1.5rem; font-weight: bold; color: rgba(0,0,0,0.8); }
+        .paper-bar { position: absolute; bottom: 0; left: 10px; width: 80px; box-shadow: 2px 2px 6px rgba(0,0,0,0.4); transition: height 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.3s; display: flex; justify-content: center; align-items: flex-start; padding-top: 5px; font-family: 'Amatic SC', cursive; font-size: 2rem; font-weight: bold; color: rgba(0,0,0,0.8); text-shadow: 1px 1px 0px rgba(255,255,255,0.5); }
+        .paper-bar::before { content: ''; position: absolute; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='3' result='noise'/%3E%3CfeDiffuseLighting in='noise' lighting-color='%23fff' surfaceScale='2'%3E%3CfeDistantLight azimuth='45' elevation='60'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E"); mix-blend-mode: overlay; pointer-events: none; z-index: 0; }
+        .slider-container { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; background: rgba(255,255,255,0.3); padding: 5px; border-radius: 8px; box-shadow: inset 0 0 5px rgba(0,0,0,0.1); }
+        .slider-container input[type="range"] { flex: 1; cursor: pointer; accent-color: #2c3e50; }
+        .slider-container input[type="color"] { width: 32px; height: 32px; border: 2px solid white; border-radius: 50%; cursor: pointer; padding: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+
+        /* כותרת ופאי עוגה */
+        .note.type-title { width: auto; min-width: 400px; padding: 20px 40px; border-radius: 2px 2px 15px 15px; }
+        .note.type-title .note-text { font-size: 4rem; text-align: center; font-weight: bold; letter-spacing: 1px; text-shadow: 1px 1px 0px rgba(255,255,255,0.5); }
+        
+        .note.type-pie { min-height: 300px; width: 220px; min-width: 220px; padding: 40px 15px 15px 15px; }
+        .pie-chart-container { position: relative; width: 130px; height: 130px; border-radius: 50%; margin: 15px 0; display: flex; justify-content: center; align-items: center; box-shadow: 2px 5px 10px rgba(0,0,0,0.4); border: 2px solid rgba(0,0,0,0.7); transition: background 0.3s; }
+        .pie-chart-container::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='3' result='noise'/%3E%3CfeDiffuseLighting in='noise' lighting-color='%23fff' surfaceScale='2'%3E%3CfeDistantLight azimuth='45' elevation='60'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E"); mix-blend-mode: overlay; pointer-events: none; z-index: 0; }
+        .pie-percent-text { position: relative; z-index: 1; font-family: 'Amatic SC', cursive; font-size: 3rem; font-weight: bold; color: #fff; text-shadow: 1px 2px 4px rgba(0,0,0,0.8), -1px -1px 0 #000; }
+
+        #toast {
+            visibility: hidden; min-width: 250px; background-color: rgba(44, 62, 80, 0.95); color: #fff; text-align: center; border-radius: 30px;
+            padding: 12px 20px; position: fixed; z-index: 4000; left: 50%; transform: translateX(-50%); bottom: 100px; font-size: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4); opacity: 0; transition: opacity 0.5s, bottom 0.5s; border: 1px solid rgba(255,255,255,0.2);
+        }
+        #toast.show { visibility: visible; opacity: 1; bottom: 110px; }
+
+        /* תפריט הקשר הכללי (קליק ימני) */
+        .context-menu {
+            position: fixed; background: rgba(44, 62, 80, 0.95); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6); padding: 6px 0; z-index: 3000; display: none; backdrop-filter: blur(5px); min-width: 160px;
+        }
+        .menu-item {
+            padding: 10px 18px; color: white; font-family: 'Assistant', sans-serif; font-size: 0.95rem;
+            cursor: pointer; transition: background 0.2s; text-align: right; display: flex; align-items: center; gap: 8px;
+        }
+        .menu-item:hover { background: #2980b9; }
+        .menu-divider { height: 1px; background: rgba(255,255,255,0.1); margin: 4px 0; }
+    </style>
+</head>
+<body>
+
+    <!-- לוח עבודה מבוסס HTML+Canvas -->
+    <div id="viewport">
+        <div class="board-container theme-cork" id="board">
+            <canvas id="strings-canvas"></canvas>
+        </div>
+    </div>
+
+    <div class="toolbar-wrapper">
+        <div class="toolbar-menu" id="mainToolbar">
+            <button class="btn btn-primary" onclick="addNewNote(); closeToolbar();">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> פתקית
+            </button>
+            <button class="btn btn-image" onclick="document.getElementById('imageInput').click(); closeToolbar();" title="העלה עד 30 קבצי מדיה">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg> מדיה לאלבום
+            </button>
+            <input type="file" id="imageInput" multiple accept="image/*, video/*" style="display: none;" onchange="handleImageUpload(event)">
+            <button class="btn btn-orange" onclick="cycleTemplate(); closeToolbar();" title="החלף תבנית">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg> תבנית
+            </button>
+            <button class="btn btn-purple" onclick="toggleTheme(); closeToolbar();" title="שנה רקע">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path></svg> רקע
+            </button>
+            <button class="btn btn-success" onclick="saveBoard(); closeToolbar();">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg> שמור
+            </button>
+            <button class="btn btn-success" onclick="document.getElementById('loadInput').click(); closeToolbar();" style="background: #2ecc71;">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg> טען
+            </button>
+            <input type="file" id="loadInput" accept=".json" style="display: none;" onchange="loadBoardFromFile(event)">
+            <button class="btn" onclick="resetView(); closeToolbar();" title="אפס תצוגה">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+            </button>
+        </div>
+        <div id="templateLabel" class="template-label">תבנית: חקירות (מ)עצבים</div>
+        <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleToolbar()">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+        </button>
+    </div>
+
+    <!-- קרדיט -->
+    <div class="footer-credits">
+        © Oren Gamchi | גרסה 6.0 (Album & Strings)
+    </div>
+
+    <!-- הודעות קופצות -->
+    <div id="toast">הודעה</div>
+
+    <!-- תפריט קליק ימני ראשי -->
+    <div id="context-menu" class="context-menu">
+        <div class="menu-item" onclick="addNewNote(); hideContextMenu()">📝 פתקית חדשה</div>
+        <div class="menu-item" onclick="addNewTitle(); hideContextMenu()">🏷️ כותרת ראשית (נייר)</div>
+        <div class="menu-item" onclick="addNewColumn(); hideContextMenu()">📊 עמודת מדד חדשה</div>
+        <div class="menu-item" onclick="addNewPie(); hideContextMenu()">🥧 מדד פאי (עוגה) חדש</div>
+        <div class="menu-item" onclick="document.getElementById('imageInput').click(); hideContextMenu()">🖼️ העלה מדיה לאלבום</div>
+        <div class="menu-item" onclick="toggleTheme(); hideContextMenu()">🎨 שנה רקע (סקין)</div>
+        <div class="menu-item" onclick="cycleTemplate(); hideContextMenu()">🎲 החלף תבנית</div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" onclick="saveBoard(); hideContextMenu()">💾 שמור מצב ערוך</div>
+        <div class="menu-item" onclick="saveBoardToFile(); hideContextMenu()">📥 הורד כקובץ מילואים</div>
+        <div class="menu-item" onclick="document.getElementById('loadInput').click(); hideContextMenu()">📤 טען מקובץ</div>
+        <div class="menu-item" onclick="resetView(); hideContextMenu()">🎯 מרכז תצוגה</div>
+    </div>
+
+    <!-- תפריט קליק ימני מיוחד לפתקית (צבעים וקבוצות) -->
+    <div id="note-context-menu" class="context-menu">
+        <div class="menu-item" onclick="changeNotePinColor(); hideContextMenu()">📍 שנה צבע קבוצה (נעץ)</div>
+        <div class="menu-item" onclick="changeNotePaperColor(); hideContextMenu()">📄 שנה צבע נייר</div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" style="color: #ff6b6b;" onclick="deleteSelectedNote(); hideContextMenu()">✖ מחק פתקית</div>
+    </div>
+
+    <script>
+        const viewport = document.getElementById('viewport');
+        const board = document.getElementById('board');
+        const canvas = document.getElementById('strings-canvas');
+        const ctx = canvas.getContext('2d');
+        const toastEl = document.getElementById('toast');
+        const contextMenu = document.getElementById('context-menu');
+        const noteContextMenu = document.getElementById('note-context-menu');
+
+        const BOARD_SIZE = 6000;
+        let scale = 1; let panX = 0; let panY = 0;
+        let isPanningView = false; let startPanX = 0; let startPanY = 0;
+        let isPinching = false; let lastPinchDist = 0;
+
+        let isConnecting = false;
+        let startPinData = null; 
+        let tempLineTo = null;   
+        let selectedNoteIdForMenu = null;
+
+        const paperColors = ['paper-yellow', 'paper-blue', 'paper-pink', 'paper-green', 'paper-torn', 'paper-craft'];
+        const pinColors = ['pin-red', 'pin-blue', 'pin-green', 'pin-yellow', 'pin-black'];
+        // מיפוי צבעי הנעצים לצבעי החוטים שיוצאים מהם!
+        const pinStringColors = {
+            'pin-red': 'rgba(231, 76, 60, 0.9)',
+            'pin-blue': 'rgba(52, 152, 219, 0.9)',
+            'pin-green': 'rgba(46, 204, 113, 0.9)',
+            'pin-yellow': 'rgba(241, 196, 15, 0.9)',
+            'pin-black': 'rgba(52, 73, 94, 0.9)'
+        };
+        const defaultStringColor = 'rgba(230, 215, 190, 0.95)';
+        
+        const reactionEmojis = ['', '👍', '😂', '😮', '💡', '🔥'];
+        const themeClasses = ['theme-cork', 'theme-whiteboard', 'theme-bricks'];
+        let currentThemeIdx = 0;
+
+        const templateList = [
+            {
+                name: "סקר עמודות (מ)עצבים",
+                notes: [
+                    { id: 100, text: "הסקר של המדינה!", type: 'title', color: 'paper-torn', pin: 'pin-red', x: 2900, y: 2450, rot: -2, reaction: '🔥' },
+                    { id: 101, text: "יחיאב", type: 'column', value: 65, barColor: '#3498db', color: 'paper-craft', pin: 'pin-black', x: 2550, y: 2750, rot: -1, reaction: '' },
+                    { id: 102, text: "אבן", type: 'column', value: 30, barColor: '#f1c40f', color: 'paper-craft', pin: 'pin-black', x: 2800, y: 2760, rot: 1, reaction: '' },
+                    { id: 105, text: "ליאל", type: 'pie', value: 80, barColor: '#9b59b6', color: 'paper-craft', pin: 'pin-black', x: 3050, y: 2740, rot: -2, reaction: '' },
+                    { id: 104, text: "הורסקי", type: 'column', value: 45, barColor: '#e74c3c', color: 'paper-craft', pin: 'pin-black', x: 3300, y: 2750, rot: 2, reaction: '' }
+                ],
+                conns: []
+            },
+            {
+                name: "חקירות (מ)עצבים",
+                notes: [
+                    { id: 10, text: "חקירות (מ)עצבים", type: 'title', color: 'paper-yellow', pin: 'pin-black', x: 2900, y: 2600, rot: 1, reaction: '' },
+                    { id: 0, text: "מי נתן את ההערה העיצובית הכי קטנונית השבוע?", color: 'paper-yellow', pin: 'pin-red', x: 2680, y: 2900, rot: -4, reaction: '😂' },
+                    { id: 1, text: "מי בילה הכי הרבה זמן אצלנו במקום בסט?", color: 'paper-blue', pin: 'pin-black', x: 2960, y: 2840, rot: 2, reaction: '' },
+                    { id: 2, text: "מי ביקש 'לשחק עם הפונט' וחזרנו לראשון?", color: 'paper-pink', pin: 'pin-yellow', x: 3230, y: 2920, rot: -2, reaction: '' },
+                    { id: 3, text: "טביעת אצבע שומנית על המסך - של מי?", color: 'paper-green', pin: 'pin-red', x: 2980, y: 3080, rot: 3, reaction: '🔥' }
+                ],
+                conns: [[0, 3, pinStringColors['pin-red']], [3, 1, pinStringColors['pin-red']], [1, 2, pinStringColors['pin-black']]]
+            },
+            {
+                name: "משימות צוות",
+                notes: [
+                    { id: 10, text: "משימות צוות שבועיות", type: 'title', color: 'paper-green', pin: 'pin-black', x: 2900, y: 2600, rot: -1, reaction: '' },
+                    { id: 0, text: "לסיים את הפרומו למרכזית!!", color: 'paper-pink', pin: 'pin-red', x: 2900, y: 2850, rot: -2, reaction: '🔥' },
+                    { id: 2, text: "פגישת סיעור מוחות ב-14:00", color: 'paper-blue', pin: 'pin-blue', x: 3000, y: 3150, rot: -4, reaction: '💡' }
+                ],
+                conns: [[0, 2, pinStringColors['pin-red']]]
+            },
+            { name: "לוח ריק", notes: [], conns: [] }
+        ];
+        
+        let currentTemplateIdx = 0;
+        let notesData = JSON.parse(JSON.stringify(templateList[0].notes));
+        // מבנה חוטים חדש: [id1, id2, colorHex]
+        let connections = JSON.parse(JSON.stringify(templateList[0].conns));
+
+        // תפריט המבורגר
+        function toggleToolbar() {
+            const menu = document.getElementById('mainToolbar');
+            const btn = document.getElementById('hamburgerBtn');
+            menu.classList.toggle('open');
+            btn.classList.toggle('open');
+        }
+        function closeToolbar() {
+            document.getElementById('mainToolbar').classList.remove('open');
+            document.getElementById('hamburgerBtn').classList.remove('open');
+        }
+
+        // מתמטיקה למרחב הלוח - נועל את השוליים
+        function clampView() {
+            const minScaleX = window.innerWidth / BOARD_SIZE;
+            const minScaleY = window.innerHeight / BOARD_SIZE;
+            const minScale = Math.max(minScaleX, minScaleY, 0.15); 
+            if (scale < minScale) scale = minScale;
+            if (scale > 3) scale = 3; 
+
+            const maxPanX = 0;
+            const minPanX = window.innerWidth - (BOARD_SIZE * scale);
+            if (panX > maxPanX) panX = maxPanX;
+            if (panX < minPanX) panX = minPanX;
+
+            const maxPanY = 0;
+            const minPanY = window.innerHeight - (BOARD_SIZE * scale);
+            if (panY > maxPanY) panY = maxPanY;
+            if (panY < minPanY) panY = minPanY;
+        }
+
+        function applyTransform() {
+            clampView(); 
+            board.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+        }
+
+        function resetView() {
+            scale = Math.max(window.innerWidth / 1200, window.innerWidth / BOARD_SIZE);
+            panX = -(3000 * scale - window.innerWidth / 2);
+            panY = -(3000 * scale - window.innerHeight / 2);
+            applyTransform();
+        }
+
+        window.addEventListener('resize', applyTransform);
+
+        let longPressTimer;
+        
+        function getBoardCoords(clientX, clientY) {
+            return { x: (clientX - panX) / scale, y: (clientY - panY) / scale };
+        }
+        
+        // עזר למיקום הנעץ המדויק על הלוח לחישוב מתמטי של משיכת חוטים
+        function getPinCoords(note) {
+            // התיקון: בדיקה דינמית של רוחב הפתקית כדי למקם את הנעץ באמצע המדויק גם בסקרים וכותרות!
+            const el = document.getElementById(`note-${note.id}`);
+            let offsetX = 100; // ברירת מחדל לפתקית רגילה
+            if (el) {
+                offsetX = el.offsetWidth / 2;
+            } else if (note.type === 'column' || note.type === 'pie') {
+                offsetX = 110;
+            } else if (note.type === 'title') {
+                offsetX = 200; 
+            }
+            return { x: note.x + offsetX, y: note.y + 15 };
+        }
+
+        // מתמטיקה: מרחק של נקודה מקטע קו (כדי לדעת אם לחצנו על חוט קיים)
+        function pDistance(x, y, x1, y1, x2, y2) {
+            var A = x - x1; var B = y - y1; var C = x2 - x1; var D = y2 - y1;
+            var dot = A * C + B * D; var len_sq = C * C + D * D;
+            var param = -1;
+            if (len_sq != 0) param = dot / len_sq;
+            var xx, yy;
+            if (param < 0) { xx = x1; yy = y1; }
+            else if (param > 1) { xx = x2; yy = y2; }
+            else { xx = x1 + param * C; yy = y1 + param * D; }
+            var dx = x - xx; var dy = y - yy;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        // פונקציה חכמה שבודקת אם המשתמש לחץ על חוט קרוב לנעץ כדי לנתק ולהזיז אותו
+        function checkAndDetachString(boardPos) {
+            for (let i = connections.length - 1; i >= 0; i--) {
+                const conn = connections[i];
+                const n1 = notesData.find(n => n.id === conn[0]);
+                const n2 = notesData.find(n => n.id === conn[1]);
+                if (!n1 || !n2) continue;
+
+                const p1 = getPinCoords(n1);
+                const p2 = getPinCoords(n2);
+
+                // האם לחצו קרוב לחוט?
+                if (pDistance(boardPos.x, boardPos.y, p1.x, p1.y, p2.x, p2.y) < 15) {
+                    // לחצו על החוט! ננתק מהצד שהכי קרוב ללחיצה
+                    const distToP1 = Math.hypot(boardPos.x - p1.x, boardPos.y - p1.y);
+                    const distToP2 = Math.hypot(boardPos.x - p2.x, boardPos.y - p2.y);
+                    
+                    const detachedColor = conn[2] || defaultStringColor;
+                    connections.splice(i, 1); // מוחק את הקשר הקיים
+
+                    if (distToP1 < distToP2) {
+                        // מנתקים מ-P1, מתחילים לגרור מ-P2
+                        startPinData = { id: n2.id, x: p2.x, y: p2.y, color: detachedColor };
+                    } else {
+                        // מנתקים מ-P2, מתחילים לגרור מ-P1
+                        startPinData = { id: n1.id, x: p1.x, y: p1.y, color: detachedColor };
+                    }
+                    isConnecting = true;
+                    tempLineTo = boardPos;
+                    drawStrings();
+                    return true; // הצלחה, ניתקנו חוט
+                }
+            }
+            return false;
+        }
+
+        viewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = -e.deltaY * 0.0015;
+            let newScale = scale * Math.exp(delta);
+            const mouseX = e.clientX; const mouseY = e.clientY;
+            panX = mouseX - (mouseX - panX) * (newScale / scale);
+            panY = mouseY - (mouseY - panY) * (newScale / scale);
+            scale = newScale;
+            applyTransform(); 
+        }, { passive: false });
+
+        viewport.addEventListener('mousedown', (e) => {
+            if (e.target === viewport || e.target === board || e.target === canvas) {
+                if(e.button === 0) { 
+                    hideContextMenu();
+                    const boardPos = getBoardCoords(e.clientX, e.clientY);
+                    // קודם נבדוק אם המשתמש מנסה לנתק חוט קיים!
+                    if (checkAndDetachString(boardPos)) {
+                        viewport.style.cursor = 'crosshair';
+                        return; // אל תעשה pan
+                    }
+                    
+                    isPanningView = true;
+                    startPanX = e.clientX - panX;
+                    startPanY = e.clientY - panY;
+                    viewport.style.cursor = 'grabbing';
+                }
+            }
+        });
+
+        viewport.addEventListener('touchstart', (e) => {
+            if (e.target.closest('.note')) return; 
+            hideContextMenu();
+            
+            if (e.touches.length === 1) {
+                const boardPos = getBoardCoords(e.touches[0].clientX, e.touches[0].clientY);
+                if (checkAndDetachString(boardPos)) return;
+
+                isPanningView = true;
+                startPanX = e.touches[0].clientX - panX;
+                startPanY = e.touches[0].clientY - panY;
+                
+                longPressTimer = setTimeout(() => {
+                    isPanningView = false;
+                    showContextMenu(e.touches[0].clientX, e.touches[0].clientY, 'main');
+                }, 600);
+            } else if (e.touches.length === 2) {
+                clearTimeout(longPressTimer);
+                isPanningView = false; isPinching = true;
+                lastPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            }
+        }, {passive: false});
+
+        window.addEventListener('mousemove', (e) => {
+            if (isPanningView) {
+                panX = e.clientX - startPanX;
+                panY = e.clientY - startPanY;
+                applyTransform();
+            } else if (isConnecting) {
+                tempLineTo = getBoardCoords(e.clientX, e.clientY);
+                drawStrings(); 
+            }
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            clearTimeout(longPressTimer);
+            if (isPanningView && e.touches.length === 1) {
+                if (e.cancelable) e.preventDefault();
+                panX = e.touches[0].clientX - startPanX; panY = e.touches[0].clientY - startPanY;
+                applyTransform();
+            } else if (isPinching && e.touches.length === 2) {
+                if (e.cancelable) e.preventDefault();
+                const currentDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                const ratio = currentDist / lastPinchDist;
+                let newScale = scale * ratio;
+                const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                panX = centerX - (centerX - panX) * (newScale / scale);
+                panY = centerY - (centerY - panY) * (newScale / scale);
+                scale = newScale; lastPinchDist = currentDist;
+                applyTransform();
+            } else if (isConnecting && e.touches.length === 1) {
+                if (e.cancelable) e.preventDefault();
+                tempLineTo = getBoardCoords(e.touches[0].clientX, e.touches[0].clientY);
+                drawStrings();
+            }
+        }, {passive: false});
+
+        const handleUp = (e) => {
+            clearTimeout(longPressTimer);
+            isPanningView = false; isPinching = false;
+            viewport.style.cursor = 'grab';
+
+            if (isConnecting) {
+                isConnecting = false;
+                let clientX = e.type.includes('touch') ? e.changedTouches[0].clientX : e.clientX;
+                let clientY = e.type.includes('touch') ? e.changedTouches[0].clientY : e.clientY;
+                
+                const targetEl = document.elementFromPoint(clientX, clientY);
+                if (targetEl && targetEl.classList.contains('pin')) {
+                    const targetId = parseInt(targetEl.dataset.id);
+                    if (targetId !== startPinData.id) {
+                        // בדיקה אם קשר כבר קיים
+                        const exists = connections.some(c => (c[0] === startPinData.id && c[1] === targetId) || (c[1] === startPinData.id && c[0] === targetId));
+                        if (!exists) {
+                            // שומרים את הקשר יחד עם הצבע של הנעץ שהתחיל את הכל!
+                            connections.push([startPinData.id, targetId, startPinData.color]);
+                            
+                            // שינוי צבע אוטומטי בהרכבת קבוצה! 
+                            // הפתקית אליה התחברנו מקבלת את הצבעים של פתקית המקור כדי ליצור קבוצה אחידה
+                            const sourceNote = notesData.find(n => n.id === startPinData.id);
+                            const targetNote = notesData.find(n => n.id === targetId);
+                            
+                            if (sourceNote && targetNote) {
+                                const targetDiv = document.getElementById(`note-${targetId}`);
+                                if (targetDiv) {
+                                    // עדכון צבע הנייר
+                                    targetDiv.classList.remove(targetNote.color);
+                                    targetNote.color = sourceNote.color;
+                                    targetDiv.classList.add(targetNote.color);
+                                    
+                                    // עדכון צבע הנעץ
+                                    const targetPin = targetDiv.querySelector('.pin');
+                                    if (targetPin) {
+                                        targetPin.classList.remove(targetNote.pin);
+                                        targetNote.pin = sourceNote.pin;
+                                        targetPin.classList.add(targetNote.pin);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                startPinData = null; tempLineTo = null; drawStrings();
+            }
+        };
+
+        window.addEventListener('mouseup', handleUp);
+        window.addEventListener('touchend', handleUp);
+        window.addEventListener('mouseleave', () => { isPanningView = false; });
+
+        window.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            const noteEl = e.target.closest('.note');
+            if (noteEl) {
+                selectedNoteIdForMenu = parseInt(noteEl.id.replace('note-', ''));
+                showContextMenu(e.clientX, e.clientY, 'note');
+            } else {
+                showContextMenu(e.clientX, e.clientY, 'main');
+            }
+        });
+
+        window.addEventListener('click', (e) => {
+            if(!e.target.closest('.context-menu')) hideContextMenu();
+            if(!e.target.closest('.toolbar-wrapper')) closeToolbar();
+        });
+        
+        function showContextMenu(x, y, type) {
+            hideContextMenu();
+            const menu = type === 'note' ? noteContextMenu : contextMenu;
+            menu.style.display = 'block';
+            if (x + menu.offsetWidth > window.innerWidth) x = window.innerWidth - menu.offsetWidth - 5;
+            if (y + menu.offsetHeight > window.innerHeight) y = window.innerHeight - menu.offsetHeight - 5;
+            menu.style.left = `${x}px`; menu.style.top = `${y}px`;
+        }
+        function hideContextMenu() { 
+            contextMenu.style.display = 'none'; 
+            noteContextMenu.style.display = 'none';
+        }
+
+        // שינוי צבעי קבוצות מתוך התפריט לחיצה ימנית
+        function changeNotePinColor() {
+            if (selectedNoteIdForMenu === null) return;
+            const nData = notesData.find(n => n.id === selectedNoteIdForMenu);
+            let cIdx = pinColors.indexOf(nData.pin);
+            nData.pin = pinColors[(cIdx + 1) % pinColors.length];
+            const el = document.getElementById(`note-${selectedNoteIdForMenu}`);
+            if (el) el.querySelector('.pin').className = `pin ${nData.pin}`;
+            drawStrings(); // מעדכן צבעי קשרים אם נדרש (אופציונלי - כרגע החוטים זוכרים את הצבע שנוצר בהם)
+        }
+        function changeNotePaperColor() {
+            if (selectedNoteIdForMenu === null) return;
+            const nData = notesData.find(n => n.id === selectedNoteIdForMenu);
+            let cIdx = paperColors.indexOf(nData.color);
+            const oldColor = nData.color;
+            nData.color = paperColors[(cIdx + 1) % paperColors.length];
+            const el = document.getElementById(`note-${selectedNoteIdForMenu}`);
+            if (el) { el.classList.remove(oldColor); el.classList.add(nData.color); }
+        }
+        function deleteSelectedNote() {
+            if (selectedNoteIdForMenu !== null) deleteNote(selectedNoteIdForMenu);
+        }
+
+        function initCanvasSize() { canvas.width = BOARD_SIZE; canvas.height = BOARD_SIZE; }
+
+        function updateTemplateLabel() {
+            const label = document.getElementById('templateLabel');
+            if (label) label.innerText = `תבנית: ${templateList[currentTemplateIdx].name}`;
+        }
+
+        function createNoteElement(note) {
+            const noteEl = document.createElement('div');
+            noteEl.className = `note ${note.color} ${note.type === 'column' ? 'type-column' : ''} ${note.type === 'pie' ? 'type-pie' : ''} ${note.type === 'title' ? 'type-title' : ''}`;
+            noteEl.id = `note-${note.id}`;
+            noteEl.style.left = `${note.x}px`; noteEl.style.top = `${note.y}px`;
+            noteEl.style.transform = `rotate(${note.rot}deg)`;
+
+            const handleReaction = (e) => {
+                if(e.target.closest('.note-text') || e.target.closest('.note-image') || e.target.closest('.delete-btn') || e.target.closest('.pin')) return;
+                const nData = notesData.find(n => n.id === note.id);
+                let currentReactIdx = reactionEmojis.indexOf(nData.reaction || '');
+                nData.reaction = reactionEmojis[(currentReactIdx + 1) % reactionEmojis.length];
+                let reactEl = noteEl.querySelector('.reaction');
+                if(reactEl) reactEl.innerText = nData.reaction;
+                else if(nData.reaction) {
+                    reactEl = document.createElement('div'); reactEl.className = 'reaction'; reactEl.innerText = nData.reaction; noteEl.appendChild(reactEl);
+                }
+            };
+            noteEl.addEventListener('dblclick', handleReaction);
+            let lastTap = 0;
+            noteEl.addEventListener('touchend', function(e) {
+                if(e.target.closest('.note-text') || e.target.closest('.note-image') || e.target.closest('.delete-btn') || e.target.closest('.pin')) return;
+                const tapLength = new Date().getTime() - lastTap;
+                if (tapLength < 500 && tapLength > 0) { e.preventDefault(); handleReaction(e); }
+                lastTap = new Date().getTime();
+            });
+
+            let contentHtml = '';
+            if (note.type === 'column') {
+                contentHtml = `
+                    <div class="bar-wrapper">
+                        <div class="bar-chart-container">
+                            <div class="paper-bar" style="height: ${note.value}%; background-color: ${note.barColor};"><span style="position:relative; z-index:1">${note.value}%</span></div>
+                        </div>
+                        <div class="note-text" style="min-height:30px; font-size:1.6rem; padding-top:5px; margin-bottom: 5px; text-align:center;" contenteditable="true" spellcheck="false">${note.text || 'שם העובד'}</div>
+                        <div class="slider-container">
+                            <input type="range" class="value-slider" min="0" max="100" value="${note.value}" title="שנה גובה">
+                            <input type="color" class="color-picker" value="${note.barColor}" title="שנה צבע עמודה">
+                        </div>
+                    </div>
+                `;
+            } else if (note.type === 'pie') {
+                contentHtml = `
+                    <div class="bar-wrapper">
+                        <div class="pie-chart-container" style="background: conic-gradient(${note.barColor || '#3498db'} ${note.value}%, #ecf0f1 0);">
+                            <div class="pie-percent-text">${note.value}%</div>
+                        </div>
+                        <div class="note-text" style="min-height:30px; font-size:1.6rem; padding-top:5px; margin-bottom: 5px; text-align:center;" contenteditable="true" spellcheck="false">${note.text || 'שם העובד'}</div>
+                        <div class="slider-container">
+                            <input type="range" class="value-slider-pie" min="0" max="100" value="${note.value}" title="שנה אחוז">
+                            <input type="color" class="color-picker-pie" value="${note.barColor || '#3498db'}" title="שנה צבע">
+                        </div>
+                    </div>
+                `;
+            } else if (note.imageUrl) {
+                // בדיקה האם מדובר בוידאו או בתמונה כדי לייצר את נגן הנייר
+                if (note.mediaType === 'video') {
+                    contentHtml = `<video src="${note.imageUrl}" class="note-image" preload="metadata" controls></video>
+                                   <div class="note-text" style="min-height:20px; font-size:1.2rem; padding-top:10px;" contenteditable="true" spellcheck="false">${note.text || ''}</div>`;
+                } else {
+                    contentHtml = `<img src="${note.imageUrl}" class="note-image" alt="Image">
+                                   <div class="note-text" style="min-height:20px; font-size:1.2rem; padding-top:10px;" contenteditable="true" spellcheck="false">${note.text || ''}</div>`;
+                }
+            } else {
+                contentHtml = `<div class="note-text" contenteditable="true" spellcheck="false">${note.text}</div>`;
+            }
+
+            noteEl.innerHTML = `
+                <button class="delete-btn" onclick="deleteNote(${note.id})" title="מחק פתקית">✖</button>
+                <div class="pin ${note.pin}" data-id="${note.id}"></div>
+                ${contentHtml}
+                <div class="q-num">#${note.id}</div>
+                ${note.reaction ? `<div class="reaction">${note.reaction}</div>` : ''}
+            `;
+
+            if (note.type === 'column') {
+                const slider = noteEl.querySelector('.value-slider');
+                const colorPicker = noteEl.querySelector('.color-picker');
+                const paperBar = noteEl.querySelector('.paper-bar');
+                const percentText = paperBar.querySelector('span');
+
+                slider.addEventListener('input', (e) => {
+                    const val = e.target.value;
+                    paperBar.style.height = `${val}%`;
+                    percentText.innerText = `${val}%`;
+                    const updatedNote = notesData.find(n => n.id === note.id);
+                    if(updatedNote) updatedNote.value = parseInt(val);
+                });
+                
+                colorPicker.addEventListener('input', (e) => {
+                    const color = e.target.value;
+                    paperBar.style.backgroundColor = color;
+                    const updatedNote = notesData.find(n => n.id === note.id);
+                    if(updatedNote) updatedNote.barColor = color;
+                });
+            } else if (note.type === 'pie') {
+                const slider = noteEl.querySelector('.value-slider-pie');
+                const colorPicker = noteEl.querySelector('.color-picker-pie');
+                const pieContainer = noteEl.querySelector('.pie-chart-container');
+                const percentText = noteEl.querySelector('.pie-percent-text');
+
+                slider.addEventListener('input', (e) => {
+                    const val = e.target.value;
+                    const color = colorPicker.value;
+                    pieContainer.style.background = `conic-gradient(${color} ${val}%, #ecf0f1 0)`;
+                    percentText.innerText = `${val}%`;
+                    const updatedNote = notesData.find(n => n.id === note.id);
+                    if(updatedNote) updatedNote.value = parseInt(val);
+                });
+                
+                colorPicker.addEventListener('input', (e) => {
+                    const color = e.target.value;
+                    const val = slider.value;
+                    pieContainer.style.background = `conic-gradient(${color} ${val}%, #ecf0f1 0)`;
+                    const updatedNote = notesData.find(n => n.id === note.id);
+                    if(updatedNote) updatedNote.barColor = color;
+                });
+            }
+
+            const textDiv = noteEl.querySelector('.note-text');
+            if (textDiv) {
+                textDiv.addEventListener('input', (e) => {
+                    const updatedNote = notesData.find(n => n.id === note.id);
+                    if(updatedNote) updatedNote.text = e.target.innerText;
+                });
+            }
+
+            board.appendChild(noteEl);
+            makeDraggable(noteEl, note);
+        }
+
+        window.deleteNote = function(id) {
+            notesData = notesData.filter(n => n.id !== id);
+            connections = connections.filter(c => c[0] !== id && c[1] !== id);
+            const el = document.getElementById(`note-${id}`);
+            if(el) el.remove();
+            drawStrings();
+        };
+
+        function renderAllNotes() {
+            document.querySelectorAll('.note').forEach(n => n.remove());
+            notesData.forEach(note => createNoteElement(note));
+            setTimeout(drawStrings, 50);
+        }
+
+        function drawStrings() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 6;
+            ctx.shadowOffsetX = 3; ctx.shadowOffsetY = 5;
+
+            // ציור חוטים קיימים
+            connections.forEach(pair => {
+                const note1 = notesData.find(n => n.id === pair[0]);
+                const note2 = notesData.find(n => n.id === pair[1]);
+                if(!note1 || !note2) return;
+                
+                // תאימות לאחור (אם אין צבע שמור, השתמש בברירת מחדל)
+                ctx.strokeStyle = pair[2] || defaultStringColor;
+
+                // שימוש בחישוב המדויק במקום מספר קבוע - פותר את הבעיה לעמודות ופאי!
+                const p1 = getPinCoords(note1);
+                const p2 = getPinCoords(note2);
+                const x1 = p1.x; const y1 = p1.y;
+                const x2 = p2.x; const y2 = p2.y;
+
+                ctx.beginPath(); ctx.moveTo(x1, y1);
+                const cpX = (x1 + x2) / 2;
+                const distY = Math.abs(y1-y2);
+                const cpY = ((y1 + y2) / 2) + Math.max(40, distY * 0.1); 
+                ctx.quadraticCurveTo(cpX, cpY, x2, y2);
+                ctx.stroke();
+            });
+
+            // ציור חוט בזמן גרירה 
+            if (isConnecting && startPinData && tempLineTo) {
+                ctx.strokeStyle = startPinData.color || defaultStringColor;
+                ctx.beginPath(); ctx.moveTo(startPinData.x, startPinData.y);
+                const cpX = (startPinData.x + tempLineTo.x) / 2;
+                const distY = Math.abs(startPinData.y - tempLineTo.y);
+                const cpY = ((startPinData.y + tempLineTo.y) / 2) + Math.max(40, distY * 0.1); 
+                ctx.quadraticCurveTo(cpX, cpY, tempLineTo.x, tempLineTo.y);
+                ctx.stroke();
+            }
+        }
+
+        function getGroupNodes(startId, pinColor) {
+            let visited = new Set([startId]);
+            let queue = [startId];
+            let group = [notesData.find(n => n.id === startId)];
+
+            while(queue.length > 0) {
+                let currId = queue.shift();
+                
+                // מחפש את כל הקשרים שנוגעים בפתקית הנוכחית
+                connections.forEach(conn => {
+                    let neighborId = null;
+                    if(conn[0] === currId) neighborId = conn[1];
+                    if(conn[1] === currId) neighborId = conn[0];
+                    
+                    if(neighborId !== null && !visited.has(neighborId)) {
+                        let neighborNote = notesData.find(n => n.id === neighborId);
+                        // מצרף פתקיות לאשכול רק אם יש להן את אותו צבע נעץ!
+                        if(neighborNote && neighborNote.pin === pinColor) {
+                            visited.add(neighborId);
+                            queue.push(neighborId);
+                            group.push(neighborNote);
+                        }
+                    }
+                });
+            }
+            return group;
+        }
+
+        function makeDraggable(element, noteData) {
+            let isDragging = false; let startX, startY;
+            let currentGroup = []; // מערך שישמור את כל חברי הקבוצה לטובת גרירה משותפת
+
+            const dragStart = (e) => {
+                // מונע גרירה אם הלחצן הוא על אלמנטים פנימיים כמו טקסט, כפתורים, או נעץ (כדי לאפשר משיכת חוטים)
+                if (e.target.classList.contains('note-text') || e.target.closest('.note-text') || e.target.closest('.delete-btn') || e.target.closest('video') || e.target.tagName === 'INPUT' || e.target.classList.contains('pin')) return;
+                
+                e.stopPropagation(); hideContextMenu();
+                if (e.type === "touchstart") { startX = e.touches[0].clientX; startY = e.touches[0].clientY; } 
+                else { startX = e.clientX; startY = e.clientY; }
+                
+                // *** התיקון הקריטי להיררכיית הגרירה ***
+                // רק אם הפתקית שנגררת כעת היא מסוג 'title' (כותרת), נמשוך את כל הקבוצה!
+                // אחרת, רק הפתקית הזו תזוז.
+                if (noteData.type === 'title') {
+                    currentGroup = getGroupNodes(noteData.id, noteData.pin);
+                } else {
+                    currentGroup = [notesData.find(n => n.id === noteData.id)]; // רק הפתקית הנוכחית
+                }
+                
+                isDragging = true; 
+                
+                // מפעיל אפקט "מוחזק" ויזואלית על כל חברי הקבוצה הנגררת
+                currentGroup.forEach(n => {
+                    const el = document.getElementById(`note-${n.id}`);
+                    if(el) el.classList.add('dragging');
+                });
+                
+                document.addEventListener("mousemove", dragMove); document.addEventListener("touchmove", dragMove, {passive: false});
+                document.addEventListener("mouseup", dragEnd); document.addEventListener("touchend", dragEnd);
+            };
+            
+            const dragMove = (e) => {
+                if (!isDragging) return;
+                let currentClientX, currentClientY;
+                if (e.type === "touchmove") { if(e.cancelable) e.preventDefault(); currentClientX = e.touches[0].clientX; currentClientY = e.touches[0].clientY; } 
+                else { currentClientX = e.clientX; currentClientY = e.clientY; }
+                
+                const dx = (currentClientX - startX) / scale; const dy = (currentClientY - startY) / scale;
+                
+                // מזיז את *כל* חברי הקבוצה (או רק את היחיד) לפי כיוון העכבר
+                currentGroup.forEach(n => {
+                    n.x += dx; n.y += dy;
+                    const el = document.getElementById(`note-${n.id}`);
+                    if(el) {
+                        el.style.left = `${n.x}px`; el.style.top = `${n.y}px`;
+                    }
+                });
+                
+                startX = currentClientX; startY = currentClientY; drawStrings();
+            };
+            
+            const dragEnd = () => {
+                if(!isDragging) return;
+                isDragging = false; 
+                
+                // מסיר את מראה ה"מוחזק" בסיום הגרירה
+                currentGroup.forEach(n => {
+                    const el = document.getElementById(`note-${n.id}`);
+                    if(el) el.classList.remove('dragging');
+                });
+                currentGroup = [];
+                
+                document.removeEventListener("mousemove", dragMove); document.removeEventListener("touchmove", dragMove);
+                document.removeEventListener("mouseup", dragEnd); document.removeEventListener("touchend", dragEnd);
+            };
+            
+            element.addEventListener("mousedown", dragStart); element.addEventListener("touchstart", dragStart, {passive: false});
+            
+            // תוספת קטנה: הפיכת הנעץ לאזור נקי למשיכת חוטים בלבד
+            const pinElement = element.querySelector('.pin');
+            if (pinElement) {
+                const startPinDrag = (e) => {
+                    e.stopPropagation(); // מונע מגרירת הפתקית להתחיל
+                    const pinId = parseInt(pinElement.dataset.id);
+                    const note = notesData.find(n => n.id === pinId);
+                    if (!note) return;
+                    
+                    const pCoords = getPinCoords(note);
+                    const color = connections.find(c => c[0] === pinId || c[1] === pinId)?.[2] || pinStringColors[note.pin];
+                    
+                    startPinData = { id: pinId, x: pCoords.x, y: pCoords.y, color: color };
+                    isConnecting = true;
+                    // למיקום התחלתי של הקו
+                    let currentClientX = e.type === "touchstart" ? e.touches[0].clientX : e.clientX;
+                    let currentClientY = e.type === "touchstart" ? e.touches[0].clientY : e.clientY;
+                    tempLineTo = getBoardCoords(currentClientX, currentClientY);
+                };
+                pinElement.addEventListener("mousedown", startPinDrag);
+                pinElement.addEventListener("touchstart", startPinDrag, {passive: false});
+            }
+        }
+
+        function showToast(msg) {
+            toastEl.innerText = msg; toastEl.className = "show";
+            setTimeout(() => { toastEl.className = toastEl.className.replace("show", ""); }, 3500);
+        }
+
+        function addNewNote() {
+            const centerX = (-panX + window.innerWidth / 2) / scale;
+            const centerY = (-panY + window.innerHeight / 2) / scale;
+            const newId = notesData.length > 0 ? Math.max(...notesData.map(n => n.id)) + 1 : 1;
+            const newNote = {
+                id: newId, text: "הקלד כאן...",
+                color: paperColors[Math.floor(Math.random() * paperColors.length)],
+                pin: pinColors[Math.floor(Math.random() * pinColors.length)],
+                x: Math.max(0, Math.min(BOARD_SIZE - 300, centerX - 100 + (Math.random() * 50 - 25))), 
+                y: Math.max(0, Math.min(BOARD_SIZE - 300, centerY - 100 + (Math.random() * 50 - 25))),
+                rot: (Math.random() * 12) - 6, reaction: ''
+            };
+            notesData.push(newNote); createNoteElement(newNote);
+            if (notesData.length > 1) {
+                const prevNode = notesData[notesData.length - 2];
+                connections.push([prevNode.id, newId, pinStringColors[prevNode.pin]]);
+            }
+            drawStrings(); showToast("📝 פתקית נוספה!");
+        }
+
+        function addNewColumn() {
+            const centerX = (-panX + window.innerWidth / 2) / scale;
+            const centerY = (-panY + window.innerHeight / 2) / scale;
+            const newId = notesData.length > 0 ? Math.max(...notesData.map(n => n.id)) + 1 : 1;
+            const colors = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'];
+            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+            
+            const newNote = {
+                id: newId, text: "שם חדש", type: 'column', value: 50, barColor: randomColor,
+                color: 'paper-craft', pin: 'pin-black',
+                x: Math.max(0, Math.min(BOARD_SIZE - 300, centerX - 100 + (Math.random() * 50 - 25))), 
+                y: Math.max(0, Math.min(BOARD_SIZE - 400, centerY - 100 + (Math.random() * 50 - 25))),
+                rot: (Math.random() * 6) - 3, reaction: ''
+            };
+            notesData.push(newNote); createNoteElement(newNote);
+            drawStrings(); showToast("📊 עמודת מדד נוספה!");
+        }
+
+        function addNewPie() {
+            const centerX = (-panX + window.innerWidth / 2) / scale;
+            const centerY = (-panY + window.innerHeight / 2) / scale;
+            const newId = notesData.length > 0 ? Math.max(...notesData.map(n => n.id)) + 1 : 1;
+            const colors = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'];
+            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+            
+            const newNote = {
+                id: newId, text: "מדד פאי", type: 'pie', value: 50, barColor: randomColor,
+                color: 'paper-craft', pin: 'pin-black',
+                x: Math.max(0, Math.min(BOARD_SIZE - 300, centerX - 100 + (Math.random() * 50 - 25))), 
+                y: Math.max(0, Math.min(BOARD_SIZE - 400, centerY - 100 + (Math.random() * 50 - 25))),
+                rot: (Math.random() * 6) - 3, reaction: ''
+            };
+            notesData.push(newNote); createNoteElement(newNote);
+            drawStrings(); showToast("🥧 מדד פאי נוסף!");
+        }
+
+        function addNewTitle() {
+            const centerX = (-panX + window.innerWidth / 2) / scale;
+            const centerY = (-panY + window.innerHeight / 2) / scale;
+            const newId = notesData.length > 0 ? Math.max(...notesData.map(n => n.id)) + 1 : 1;
+            
+            const newNote = {
+                id: newId, text: "כותרת חדשה", type: 'title',
+                color: 'paper-torn', pin: 'pin-red',
+                x: Math.max(0, Math.min(BOARD_SIZE - 500, centerX - 250)), 
+                y: Math.max(0, Math.min(BOARD_SIZE - 200, centerY - 100)),
+                rot: (Math.random() * 4) - 2, reaction: ''
+            };
+            notesData.push(newNote); createNoteElement(newNote);
+            drawStrings(); showToast("🏷️ פתקית כותרת נוספה!");
+        }
+
+        // העלאת תמונות בכמות גדולה (אלבום) וסידורן בפיזור טבעי על פני הלוח כולו
+        async function handleImageUpload(event) {
+            const files = Array.from(event.target.files).slice(0, 30); 
+            if (files.length === 0) return;
+
+            // חישוב המרכז הנוכחי של המסך (כדי שהקבוצה תיפול איפה שאנחנו מסתכלים)
+            const viewportCenterX = (-panX + window.innerWidth / 2) / scale;
+            const viewportCenterY = (-panY + window.innerHeight / 2) / scale;
+            
+            // הגרלת צבע קבוצתי אחיד לכל התמונות בנגלה הזו!
+            const batchPaperColor = paperColors[Math.floor(Math.random() * paperColors.length)];
+            const batchPinColor = pinColors[Math.floor(Math.random() * pinColors.length)];
+
+            // 1. יצירת פתקית כותרת (Hub) אוטומטית שתרכז את כל הקבוצה אליה
+            const hubId = notesData.length > 0 ? Math.max(...notesData.map(n => n.id)) + 1 : 1;
+            const hubNote = {
+                id: hubId, 
+                text: "קבוצת מדיה (ערוך שם)", 
+                type: 'title', // הגדרנו אותה ככותרת כדי שתבלוט
+                color: batchPaperColor, 
+                pin: batchPinColor,
+                x: Math.max(0, Math.min(BOARD_SIZE - 400, viewportCenterX - 200)), 
+                y: Math.max(0, Math.min(BOARD_SIZE - 200, viewportCenterY - 100)),
+                rot: (Math.random() * 4) - 2, 
+                reaction: ''
+            };
+            notesData.push(hubNote);
+            createNoteElement(hubNote);
+
+            let loadedCount = 0;
+            let centerNoteId = hubId; // מוקד השליטה לחוטים תמיד יהיה הכותרת החדשה שיצרנו
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const isVideo = file.type.startsWith('video/');
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const newId = notesData.length > 0 ? Math.max(...notesData.map(n => n.id)) + 1 : 1;
+                    
+                    // פיזור רחב יותר (פי 2 מהקודם)
+                    const radius = 600; 
+                    const randomX = viewportCenterX + (Math.random() * radius * 2 - radius) - 100;
+                    const randomY = viewportCenterY + (Math.random() * radius * 2 - radius) - 100;
+                    // זוויות חדות יותר למראה טבעי וזרוק
+                    const randomRot = (Math.random() * 40) - 20;
+
+                    const newNote = {
+                        id: newId, text: "", imageUrl: e.target.result, mediaType: isVideo ? 'video' : 'image',
+                        color: batchPaperColor,
+                        pin: batchPinColor,
+                        x: Math.max(0, Math.min(BOARD_SIZE - 300, randomX)), 
+                        y: Math.max(0, Math.min(BOARD_SIZE - 300, randomY)),
+                        rot: randomRot, reaction: ''
+                    };
+                    
+                    notesData.push(newNote);
+                    
+                    // חיבור הקובץ ישירות לפתקית הכותרת שיצרנו
+                    connections.push([centerNoteId, newId, pinStringColors[batchPinColor]]);
+
+                    createNoteElement(newNote);
+                    
+                    loadedCount++;
+                    if (loadedCount === files.length) {
+                        drawStrings();
+                        showToast(`🖼️ קבוצת מדיה חדשה (עם כותרת) נוצרה!`);
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+            event.target.value = ''; // איפוס 
+        }
+
+        function toggleTheme() {
+            board.classList.remove(themeClasses[currentThemeIdx]);
+            currentThemeIdx = (currentThemeIdx + 1) % themeClasses.length;
+            board.classList.add(themeClasses[currentThemeIdx]);
+            showToast("🎨 הרקע הוחלף בהצלחה!");
+        }
+
+        function cycleTemplate() {
+            templateList[currentTemplateIdx].notes = JSON.parse(JSON.stringify(notesData));
+            templateList[currentTemplateIdx].conns = JSON.parse(JSON.stringify(connections));
+
+            currentTemplateIdx = (currentTemplateIdx + 1) % templateList.length;
+            const tmpl = templateList[currentTemplateIdx];
+            
+            notesData = JSON.parse(JSON.stringify(tmpl.notes));
+            connections = JSON.parse(JSON.stringify(tmpl.conns));
+            
+            updateTemplateLabel();
+            renderAllNotes(); resetView(); showToast(`🎲 תבנית: ${tmpl.name}`);
+        }
+
+        function saveBoard() {
+            templateList[currentTemplateIdx].notes = JSON.parse(JSON.stringify(notesData));
+            templateList[currentTemplateIdx].conns = JSON.parse(JSON.stringify(connections));
+            const stateToSave = { view: { x: panX, y: panY, s: scale }, theme: currentThemeIdx, templates: templateList, templateIdx: currentTemplateIdx };
+            try {
+                // שינינו את מפתח השמירה כדי לאפס תצוגה ראשונית ולרענן את המערכת
+                localStorage.setItem('i24DetectiveBoard_v63', JSON.stringify(stateToSave));
+                showToast("💾 כל העריכות והתבניות נשמרו בהצלחה בדפדפן!");
+            } catch(e) { showToast("שגיאה בשמירת הלוח."); }
+        }
+
+        // שמירה לקובץ
+        function saveBoardToFile() {
+            templateList[currentTemplateIdx].notes = JSON.parse(JSON.stringify(notesData));
+            templateList[currentTemplateIdx].conns = JSON.parse(JSON.stringify(connections));
+            const stateToSave = { view: { x: panX, y: panY, s: scale }, theme: currentThemeIdx, templates: templateList, templateIdx: currentTemplateIdx };
+            
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(stateToSave));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "detective_board_backup.json");
+            document.body.appendChild(downloadAnchorNode); // נדרש בפיירפוקס
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+            showToast("📥 הלוח הורד למחשב כקובץ גיבוי!");
+        }
+
+        // טעינה מקובץ
+        function loadBoardFromFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    applyLoadedState(parsed);
+                    showToast("📤 הלוח נטען בהצלחה מהקובץ!");
+                } catch(err) {
+                    showToast("שגיאה בטעינת הקובץ. ודא שזהו קובץ גיבוי תקין.");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = ''; // איפוס 
+        }
+
+        function loadBoard() {
+            try {
+                const savedData = localStorage.getItem('i24DetectiveBoard_v63');
+                if (savedData) {
+                    const parsed = JSON.parse(savedData);
+                    applyLoadedState(parsed);
+                } else { updateTemplateLabel(); renderAllNotes(); }
+            } catch(e) { updateTemplateLabel(); renderAllNotes(); }
+        }
+        
+        function applyLoadedState(parsed) {
+            if(parsed.theme !== undefined) { board.classList.remove(themeClasses[currentThemeIdx]); currentThemeIdx = parsed.theme; board.classList.add(themeClasses[currentThemeIdx]); }
+            if(parsed.templates) { parsed.templates.forEach((t, i) => { if(templateList[i]) { templateList[i].notes = t.notes; templateList[i].conns = t.conns; } }); if (parsed.templateIdx !== undefined) currentTemplateIdx = parsed.templateIdx; }
+            const currentTmpl = templateList[currentTemplateIdx];
+            notesData = JSON.parse(JSON.stringify(currentTmpl.notes)); connections = JSON.parse(JSON.stringify(currentTmpl.conns));
+            if(parsed.view) { panX = parsed.view.x; panY = parsed.view.y; scale = parsed.view.s; applyTransform(); } else { resetView(); }
+            
+            updateTemplateLabel();
+            renderAllNotes();
+        }
+
+        window.onload = () => {
+            initCanvasSize();
+            resetView();
+            loadBoard(); 
+        };
+    </script>
+</body>
+</html>
